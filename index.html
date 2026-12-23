@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="referrer" content="no-referrer">
+<script>if(window.top!==window.self){window.stop();document.documentElement.innerHTML='';throw new Error('framed');}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Online Exam</title>
+<style>
+@font-face{font-family:"Bricolage Grotesque";font-weight:600 700;font-display:swap;src:url(bricolage.woff2) format("woff2")}
+:root{--brand:#0a6f6b;--brand-d:#085955;--brand-l:#e4efec;--dot:#0e8a86;--halo:#b5d8d4;--ok:#1b7f3b;--ok-l:#e5f5ea;--bad:#a4161a;--warn:#7d5200;--warn-l:#fcefc7;--ink:#1f2e2d;--mute:#5e6b68;--line:#e4e0d5;--edge:#87928e;--bg:#faf7f1;--r:14px;--display:"Bricolage Grotesque",system-ui,"Segoe UI",Roboto,Arial,sans-serif;accent-color:#0a6f6b}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+.hide{display:none!important}
+h1,h2{font-family:var(--display);letter-spacing:-.01em}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}#ov :focus-visible,#bar.low :focus-visible{outline-color:#fff}
+button{font:inherit;cursor:pointer;min-height:48px;padding:.65rem 1.3rem;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;font-weight:600;transition:background .15s,transform .05s}
+button:hover:not(:disabled){background:var(--brand-d)}button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:#fff;color:var(--ink);border-color:var(--edge)}button.ghost:hover:not(:disabled){background:#fff;border-color:var(--ink)}
+
+/* ---------- top bar ---------- */
+#bar{position:sticky;top:0;z-index:20;background:var(--brand-l);color:var(--ink);border-bottom:1px solid #d1e2dd;display:none;align-items:center;gap:.8rem;padding:.55rem 1rem;transition:background .3s}
+#bar.low{background:var(--bad);border-color:var(--bad);color:#fff}#bar.low #clock{background:rgba(0,0,0,.25)}
+#who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+#prog,#strikes{font-size:.85rem;opacity:.95;white-space:nowrap}
+#strikes{background:#fff;color:var(--bad);border-radius:99px;padding:.1rem .6rem;font-weight:700}#strikes:empty{display:none}
+#clock{font:700 1.25rem/1 system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#fff;border-radius:99px;padding:.4rem .9rem}
+#meter{position:sticky;top:55px;z-index:20;height:5px;background:var(--line);display:none}
+#meter i{display:block;height:100%;width:0;background:var(--dot);transition:width .25s}
+@media(max-width:560px){#prog{display:none}}
+
+/* ---------- start screen ---------- */
+main{max-width:1040px;margin:0 auto;padding:1rem}
+#startWrap{max-width:640px;margin:1.5rem auto}
+.hero{position:relative;background:var(--brand-l);border:1px solid #d1e2dd;border-radius:var(--r) var(--r) 0 0;padding:1.4rem 1.5rem 1.4rem 3.4rem}
+.hero:before{content:"";position:absolute;left:1.6rem;top:1.85rem;width:16px;height:16px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 3px var(--halo)}
+.hero h1{margin:0;font-size:1.7rem;font-weight:700;line-height:1.2}.hero p{margin:.3rem 0 0;color:#46605c}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:1.2rem 1.5rem}
+#startWrap .panel{border-radius:0 0 var(--r) var(--r);border-top:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}.fields .wide{grid-column:1/-1}
+@media(max-width:560px){.fields{grid-template-columns:1fr}}
+.fld span{display:block;font-weight:600;font-size:.92rem;margin-bottom:.25rem}
+input[type=text],input[type=password],textarea,select{display:block;width:100%;font:inherit;padding:.7rem .8rem;border:1px solid var(--edge);border-radius:8px;background:#fff;color:inherit}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:var(--brand);outline:3px solid var(--halo);outline-offset:0}
+textarea{min-height:11rem;resize:vertical}
+.rules{margin:1rem 0;padding:.8rem 1rem;background:var(--warn-l);border-left:3px solid var(--warn);border-radius:8px;list-style:none}
+.rules li{margin:.25rem 0;font-size:.95rem;padding-left:1.3rem;position:relative}.rules li:before{content:"!";position:absolute;left:0;font-weight:800;color:var(--warn)}
+.honor{display:flex;gap:.7rem;align-items:flex-start;margin:1rem 0;padding:.8rem;border:1px solid var(--edge);border-radius:8px;cursor:pointer}
+.honor input{width:1.4rem;height:1.4rem;margin-top:.15rem;flex:none}
+#go{width:100%;font-size:1.1rem;min-height:54px}
+.note{font-size:.88rem;color:var(--mute)}
+#err{color:var(--bad);font-weight:600;margin:.8rem 0 0}#err:empty{display:none}
+
+/* ---------- exam layout ---------- */
+#shell{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:1rem;align-items:start}
+@media(max-width:820px){#shell{grid-template-columns:1fr}#side{order:2}}
+#exam{-webkit-user-select:none;user-select:none}#exam input,#exam textarea{-webkit-user-select:text;user-select:text}
+fieldset.q{margin:0;min-width:0;border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:1.2rem 1.4rem 1.4rem}
+fieldset.q legend{float:left;width:100%;padding:0;margin:0 0 1rem;font-size:1.25rem;font-weight:600;line-height:1.45}
+fieldset.q legend+*{clear:both}
+.meta{display:flex;gap:.5rem;align-items:center;font-size:.88rem;font-weight:600;color:var(--brand);margin-bottom:.5rem}
+.pill{background:var(--brand-l);border-radius:99px;padding:.1rem .65rem;color:var(--brand)}
+.hint{font-size:.9rem;color:var(--mute);margin:-.4rem 0 .8rem}
+.opt{position:relative;display:flex;gap:.8rem;align-items:center;margin:.55rem 0;padding:.75rem .9rem;border:1px solid var(--edge);border-radius:12px;background:#fff;cursor:pointer;font-weight:400;transition:border-color .12s,background .12s}
+.opt:hover{border-color:var(--brand)}
+.opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opt .b{flex:none;width:2.1rem;height:2.1rem;display:grid;place-items:center;border:1.5px solid var(--edge);border-radius:50%;font-weight:700;color:var(--mute);background:#fff}
+.opt input[type=checkbox]+.b{border-radius:8px}
+.opt:has(input:checked){border-color:var(--brand);background:var(--brand-l)}
+.opt:has(input:checked) .b{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 0 0 3px var(--halo)}
+.opt:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+.opt .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;align-items:center;margin:.55rem 0;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px}
+.row label{font-weight:600}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.enum{display:grid;gap:.6rem}
+
+/* ---------- pager ---------- */
+#pager{position:sticky;bottom:0;z-index:15;display:flex;gap:.6rem;justify-content:space-between;align-items:center;margin-top:1rem;padding:.7rem 0;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+#pager .mid{flex:1;text-align:center}
+#flag.on{background:var(--warn-l);border-color:var(--warn);color:var(--warn)}
+@media(max-width:480px){#pager button{padding:.6rem .8rem}#pager .mid{flex:none}}
+
+/* ---------- navigator ---------- */
+#side{position:sticky;top:72px}
+#side h2{margin:0 0 .6rem;font-size:.95rem}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,42px);gap:.4rem}
+#grid button{width:42px;min-height:42px;padding:0;border-radius:50%;border:1.5px solid var(--edge);background:#fff;color:var(--ink);font-size:.92rem}
+#grid button.done{background:var(--brand);border-color:var(--brand);color:#fff}
+#grid button:last-child{width:auto;grid-column:span 2;border-radius:99px}
+#grid button.flag{border:4px solid #c98a00}
+#grid button.cur{outline:3px solid var(--brand);outline-offset:1px}
+.passage{font-weight:400;font-size:1.05rem;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:.6rem 0 1rem;white-space:pre-wrap}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-top:.8rem;font-size:.78rem;color:var(--mute)}
+.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;border:1.5px solid var(--edge);vertical-align:-1px;margin-right:.25rem}
+
+/* ---------- review + done ---------- */
+#review h2{margin:.2rem 0 .3rem}
+.stats{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.stat{flex:1;min-width:6.5rem;text-align:center;padding:.8rem;border-radius:12px;background:var(--bg)}.stat b{display:block;font-size:1.6rem;line-height:1.2}
+.stat.ok{background:var(--ok-l);color:var(--ok)}.stat.no{background:#fde8e8;color:var(--bad)}.stat.fl{background:var(--warn-l);color:var(--warn)}
+.todo{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 1rem}.todo button{min-height:40px;padding:.3rem .9rem}
+#done{max-width:560px;margin:2.5rem auto;text-align:center;padding:2rem 1.5rem}
+#done .ic{width:4.5rem;height:4.5rem;margin:0 auto 1rem;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff;font-size:2.4rem}
+#done.bad .ic{background:var(--bad)}#done h2{margin:.2rem 0}
+.score{font:700 3rem var(--display);color:var(--brand);line-height:1.1;margin:.8rem 0 .2rem}
+
+/* ---------- toast + overlay ---------- */
+#warn{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:30;margin:0;background:var(--ink);color:#fff;padding:.7rem 1.2rem;border-radius:99px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#ov{position:fixed;inset:0;z-index:40;background:rgba(15,20,26,.94);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:2rem}
+#ov div{max-width:30rem}#ovMsg{font-size:1.25rem;font-weight:600}#ov button{background:#fff;color:var(--ink);border-color:#fff;margin:.2rem}
+#ov button.no{background:transparent;color:#fff}
+#wm{position:fixed;inset:0;z-index:5;pointer-events:none;background-repeat:repeat;display:none}
+#shell.guard{filter:blur(20px)}
+#guardMsg{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.6);color:var(--brand);font:700 1.4rem system-ui,sans-serif;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#cam{position:fixed;left:.6rem;bottom:.6rem;z-index:25;width:104px;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#cam.off{visibility:hidden}#cam video{display:block;width:100%;transform:scaleX(-1)}
+#camSt{display:block;font-size:.68rem;line-height:1.2;color:#fff;padding:.15rem .3rem;text-align:center}
+#camErr button{margin:.5rem .5rem 0 0}
+#info:empty{display:none}#info.sched{color:var(--warn);font-weight:600}
+textarea.essay{min-height:12rem}
+</style>
+</head>
+<body>
+<div id="wm" aria-hidden="true"></div>
+<header id="bar" role="timer" aria-live="off"><span id="who"></span><span id="strikes"></span><span id="prog"></span><span id="clock" aria-label="Time left">0:00</span></header>
+<div id="meter" aria-hidden="true"><i></i></div>
+<div id="guardMsg" class="hide" aria-hidden="true">Return to the exam</div>
+<main>
+ <div id="startWrap">
+  <div class="hero"><h1 id="title">Online Exam</h1><p id="school"></p></div>
+  <form id="start" class="panel" autocomplete="off">
+   <div class="fields">
+    <label class="fld wide hide" id="exRow"><span>Exam</span><select id="ex"></select></label>
+    <label class="fld"><span>ID / student code</span><input type="text" id="id" required></label>
+    <label class="fld"><span>Section</span><input type="text" id="section"></label>
+    <label class="fld wide"><span>Full name <small class="note">(must match your ID on the class list)</small></span><input type="text" id="name" required></label>
+    <label class="fld wide hide" id="codeRow"><span>Access code</span><input type="password" id="code"></label>
+   </div>
+   <p id="info" class="note" style="margin:1rem 0 0" role="status"></p>
+   <p style="margin:1rem 0 0">You have <b>one attempt</b>. The timer starts when you press Start and cannot be paused.</p>
+   <ul id="rules" class="rules"></ul>
+   <label class="honor"><input type="checkbox" id="honor"><span>I will answer by myself, without notes, other people, other apps or other tabs.</span></label>
+   <button type="submit" id="go" disabled>Start exam</button>
+   <p id="err" role="alert"></p>
+   <p class="note">Anti-cheat on a web page is best-effort: it records and discourages cheating but cannot fully lock your device. Everything it records is visible to your teacher.</p>
+  </form>
+  <p class="note"><a href="grades.html">Check my grades</a></p>
+  <section id="gate" class="panel hide" aria-labelledby="gh">
+   <h2 id="gh" style="margin:.2rem 0 .6rem">Turn on your camera</h2>
+   <p id="consent"></p>
+   <button type="button" id="enable" class="go" style="width:100%;font-size:1.1rem;min-height:54px">Enable camera</button>
+   <p id="gStatus" class="note" role="status"></p>
+   <div id="camErr" class="rules hide" role="alert"></div>
+  </section>
+ </div>
+
+ <div id="shell" class="hide">
+  <div>
+   <form id="exam" novalidate></form>
+   <section id="review" class="panel hide" aria-labelledby="rvh"></section>
+   <div id="pager">
+    <button type="button" class="ghost" id="prev">&larr; Back</button>
+    <span class="mid"><button type="button" class="ghost" id="flag" aria-pressed="false">&#9873; Flag</button></span>
+    <button type="button" id="next">Next &rarr;</button>
+   </div>
+  </div>
+  <aside id="side" class="panel" aria-label="Question navigator">
+   <h2>Questions</h2><div id="grid"></div>
+   <div class="legend"><span><i style="background:var(--brand);border-color:var(--brand)"></i>Answered</span><span><i style="border:3px solid #c98a00"></i>Flagged</span><span><i></i>Blank</span></div>
+  </aside>
+ </div>
+ <div id="done" class="panel hide" role="status"></div>
+</main>
+<div id="cam" class="off"><video id="cv" playsinline muted aria-hidden="true"></video><span id="camSt" role="status" aria-live="off">Camera</span></div>
+<p id="warn" class="hide" role="status" aria-live="polite"></p>
+<div id="ov" class="hide" role="alertdialog" aria-modal="true" aria-labelledby="ovMsg"><div><p id="ovMsg"></p><button type="button" id="ovBtn">Continue exam</button><button type="button" class="no hide" id="ovNo">Cancel</button></div></div>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),KEY='oec_session_v1',QP=new URLSearchParams(location.search),EXAM=(QP.get('exam')||'').slice(0,20),SLUG=(QP.get('t')||'').slice(0,40);
+/* every server call goes through one function: api(name, token, body) -> {ok,data}|{ok:false,error} */
+const api1=(name,body)=>{
+  if(!window.API_URL)return Promise.reject(new Error('This page is not set up yet. Tell your teacher (config.js has no API_URL).'));
+  // text/plain keeps this a "simple" cross-origin request: no preflight, which Apps Script cannot answer
+  return fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name,token:'',body:body||{}})})
+    .then(r=>r.json()).catch(()=>{throw new Error('Cannot reach the server. Check your connection and try again.')})
+    .then(r=>{if(r&&r.ok)return r.data;throw new Error((r&&r.error)||'Something went wrong.')})};
+/* start/submit queue behind a shared lock when many students act at once; a busy-server error is retried with a random wait */
+const api=async(name,body)=>{for(let i=0;;i++){try{return await api1(name,body)}catch(x){if(i>=4||!/^Server error/.test(x.message)||!/^s_(start|submit|photo)$/.test(name))throw x;await new Promise(r=>setTimeout(r,1500+Math.random()*3500))}}};
+let exams=[],cfg={strikeLimit:3,awaySeconds:3,fullscreen:true},token=null,qs=[],end=0,timer=null,sent=false,mon=false,fsOn=false,title='',who='';
+let tabSwitches=0,awayTotal=0,strikes=0,locked=false,awayAt=0,lastStrike=0,quiet=0,payload=null,cur=0,lookaways=0,talks=0,camOk=true;
+const flagged=new Set(),flags={},root=document.documentElement,fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsReq=document.fullscreenEnabled===false?null:(root.requestFullscreen||root.webkitRequestFullscreen);
+/* incident timeline sent with the submission: {t: seconds since exam start, k: kind, d: seconds (optional)}, newest 300 kept */
+let events=[],t0=0;
+const FK={COPY:'copy',CUT:'copy',PASTE:'paste',PRINT:'print','ALT-TAB':'alt','KEY-CTRL+C':'copy','KEY-CTRL+X':'copy','KEY-CTRL+V':'paste','KEY-CTRL+P':'print'};
+const ev=(k,d,at)=>{if(!t0)return;const e={t:Math.max(0,Math.round(((at||Date.now())-t0)/1000)),k};if(d!=null)e.d=Math.round(d);events.push(e);if(events.length>300)events.shift()};
+const xesc=s=>String(s==null?'':s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const flag=k=>{flags[k]=(flags[k]||0)+1;if(FK[k]&&mon)ev(FK[k]);save()};
+const mk=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
+
+/* ---------- start screen ---------- */
+const NOTE={scheduled:x=>'This exam opens on '+new Date(x.opens).toLocaleString()+'.',closed:()=>'This exam is not open right now.',ended:()=>'This exam has ended.'};
+const cur_=()=>exams.find(e=>e.pid==$('#ex').value);
+function pick(){
+  const x=cur_();if(!x)return;cfg=x;
+  $('#title').textContent=x.title;$('#school').textContent=x.school||'';document.title=x.title;
+  $('#codeRow').classList.toggle('hide',!x.needsCode);
+  const r=$('#rules');r.replaceChildren();
+  [(x.fullscreen&&fsReq?'The exam runs in full screen. Leaving it counts as a warning.':''),
+   'Leaving this tab or window for '+x.awaySeconds+'+ seconds counts as a warning.',
+   (x.autoSubmit===false?'Warnings are recorded and shown to your teacher.':'After '+x.strikeLimit+' warnings your exam is locked and submitted automatically.'),
+   'Copy, paste, right-click and printing are disabled; attempts are recorded.',
+   'Your name and the time are shown faintly across the screen, so any screenshot can be traced to you.',
+   (x.camera?'Your camera checks that you face the screen'+(x.cameraMode==='strict'?'; a long look away counts as a warning.':'; long look-aways are reported to your teacher.'):''),
+   (x.talking?'Mouth movement (talking) is counted and reported to your teacher; it never locks your exam.':''),
+   (x.camera||x.talking?'Each warning sends one photo from your camera to your teacher.':''),
+   (x.cameraRequired&&(x.camera||x.talking||x.selfie)?'A working camera is required for this exam.':''),
+   'You have '+x.minutes+' minutes.'].filter(Boolean).forEach(t=>r.append(mk('li',null,t)));
+  $('#info').textContent=NOTE[x.state]?NOTE[x.state](x):'';$('#info').classList.toggle('sched',x.state!=='open');
+  ready();
+}
+const ready=()=>{const x=cur_();$('#go').disabled=!($('#honor').checked&&x&&x.state==='open')};
+function loaded(l,teacher){
+  exams=l;$('#ex').replaceChildren(...l.map(x=>new Option(x.title,x.pid)));$('#exRow').classList.toggle('hide',l.length<2);
+  if(teacher)$('#school').textContent='Teacher: '+teacher;
+  if(!l.length){$('#title').textContent='No exam is open';$('#err').textContent='Ask your teacher when your exam opens, then reload this page.'}else pick();
+}
+if(EXAM)api('s_exam',{pid:EXAM}).then(x=>loaded([x])).catch(x=>{$('#title').textContent='Exam not found';$('#err').textContent=x.message});
+else if(SLUG)api('s_list',{slug:SLUG}).then(d=>loaded(d.exams,d.teacher)).catch(x=>{$('#title').textContent='Class link not found';$('#err').textContent=x.message});
+else $('#err').textContent='Open the exam link your teacher gave you.';
+$('#ex').addEventListener('change',pick);$('#honor').addEventListener('change',ready);
+
+const needCam=()=>!!(cfg.camera||cfg.selfie||cfg.talking),watching=()=>!!(cfg.camera||cfg.talking);
+$('#start').addEventListener('submit',e=>{
+  e.preventDefault();$('#err').textContent='';$('#go').disabled=true;$('#go').textContent='Starting…';
+  // fullscreen must be requested inside this click; later server calls are async and would lose the gesture
+  const fsTry=cfg.fullscreen&&fsReq?Promise.resolve().then(()=>fsReq.call(root)).then(()=>{fsOn=true;lockKeys()},()=>flag('NO-FULLSCREEN')):Promise.resolve();
+  fsTry.then(()=>needCam()?showGate():launch(null,true));
+});
+function launch(selfie,ok){
+  camOk=ok;$('#camErr').classList.add('hide');
+  const body={pid:cfg.pid,sid:$('#id').value,name:$('#name').value,section:$('#section').value,code:$('#code').value};if(selfie)body.selfie=selfie;
+  api('s_start',body).then(r=>{$('#gate').classList.add('hide');begin({token:r.token,questions:r.questions,end:Date.now()+r.left*1000,title:r.title,who:r.name,cfg})})
+    .catch(x=>{closeCam();$('#gate').classList.add('hide');$('#start').classList.remove('hide');$('#err').textContent=x.message;ready();$('#go').textContent='Start exam';leaveFs()});
+}
+
+/* ---------- camera: consent gate, selfie, calibrate-then-watch (checks run on this device; only the start selfie and one photo per warning are sent) ---------- */
+/*cam-pure*/
+const PHONE=matchMedia('(pointer:coarse)').matches; // handheld: shaky hands jitter the landmarks, so be more forgiving
+const CAM={TURN:PHONE?.22:.12,DOWN_PCT:PHONE?.35:.25,DOWN_IDLE_MS:3000,REBASE_MS:5000,LIP:.10,SMOOTH:PHONE?7:3,SPREAD:PHONE?.14:.08,TALK_MS:1200,FPS:4,MAR_WIN:8,GRACE:PHONE?1500:600},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const med=a=>a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)],avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0,push=(a,v,n)=>{a.push(v);if(a.length>n)a.shift()};
+/* head pitch only (no eye gaze): fraction the nose-to-eye gap shrank versus the reading-posture baseline */
+const relDrop=(b,c)=>b>0?(b-c)/b:0;
+/* looking down counts only when clearly below baseline AND the student has not clicked, scrolled or typed lately (reading and answering are active) */
+const downOff=(b,c,idleMs)=>relDrop(b,c)>CAM.DOWN_PCT&&idleMs>=CAM.DOWN_IDLE_MS;
+const baselineDrop=a=>a.length<4?null:med(a);
+/*end cam-pure*/
+/* talk audio: independent ~CLIP_MS WebM segments (a rolling slice of one recording is not playable); the segment in which talking was detected is uploaded when it ends */
+const AUD={CLIP_MS:12000,BPS:24000};
+let astream=null,rec=null,recTimer=0,wantClip=false;
+function stopRec(){const r=rec;rec=null;clearTimeout(recTimer);if(r&&r.state==='recording')r.stop();if(astream)astream.getTracks().forEach(t=>t.stop());astream=null}
+function startRec(){
+  if(!astream)return;
+  try{
+    const r=new MediaRecorder(astream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:AUD.BPS}),ch=[];rec=r;
+    r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+    r.onstop=()=>{const up=wantClip&&ch.length;wantClip=false;if(rec===r)startRec();if(up)sendClip(new Blob(ch,{type:'audio/webm'}))};
+    r.start(1000);recTimer=setTimeout(()=>{if(r.state==='recording')r.stop()},AUD.CLIP_MS);
+  }catch(_){flag('NO-AUDIO');stopRec()}
+}
+function sendClip(b){const f=new FileReader();f.onload=()=>{if(token)api('s_audio',{token,at:Date.now(),audio:f.result}).catch(()=>{})};f.readAsDataURL(b)}
+async function openMic(){ /* never blocks the exam: no mic or no MediaRecorder just means no clips */
+  if(!cfg.recordAudio||astream)return;
+  try{if(typeof MediaRecorder==='undefined')throw 0;astream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});startRec()}catch(_){astream=null;flag('NO-AUDIO')}
+}
+let stream=null,loopId=0,base=null,detOpt=null,inSize=224,durs=[],modelsP=null,rebaseBuf=null,rebaseEnd=0,lastAct=performance.now();
+['pointerdown','keydown','wheel','touchstart','scroll','input'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=performance.now()},{capture:true,passive:true}));
+function showGate(){
+  const p=[];
+  if(cfg.camera)p.push('Your camera will check that you stay facing the screen');
+  if(cfg.talking)p.push((cfg.camera?'and':'Your camera will check')+' whether your mouth is moving (talking).'+(cfg.recordAudio?' Your microphone records a short audio clip when talking is detected, saved with your exam for your teacher':' The microphone is never used'));
+  if(cfg.selfie)p.push((p.length?'. ':'')+'One photo of you will be taken now and saved privately with your exam for your teacher');
+  $('#consent').textContent=p.join(' ').replace(/\s+\./g,'.')+'. Video is never recorded or sent.'+(watching()?' Each time you get a warning, one photo from your camera is sent to your teacher.':'')+(cfg.cameraRequired?' A working camera is required for this exam.':'');
+  $('#start').classList.add('hide');$('#gate').classList.remove('hide');$('#enable').disabled=false;$('#gStatus').textContent='';
+  $('#enable').onclick=enableCam;$('#enable').focus();
+}
+async function openCam(){
+  if(stream&&stream.active)return;
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+  const v=$('#cv');v.srcObject=stream;
+  await new Promise(r=>{if(v.readyState>=1)r();else v.onloadedmetadata=()=>r()});await v.play();$('#cam').classList.remove('off');
+  await openMic();
+}
+function closeCam(){stopRec();loopId++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#cv').srcObject=null;$('#cam').classList.add('off')}
+function loadModels(){
+  if(typeof faceapi!=='undefined'&&faceapi.nets.tinyFaceDetector.isLoaded&&faceapi.nets.faceLandmark68Net.isLoaded)return Promise.resolve();
+  return modelsP=modelsP||new Promise((ok,no)=>{const s=document.createElement('script');s.src='faceapi/face-api.min.js';s.onload=ok;s.onerror=()=>no(new Error('face-api missing'));document.head.append(s)})
+    .then(()=>Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri('faceapi'),faceapi.nets.faceLandmark68Net.loadFromUri('faceapi')]))
+    .then(()=>{detOpt=new faceapi.TinyFaceDetectorOptions({inputSize:inSize,scoreThreshold:.4})},e=>{modelsP=null;throw e});
+}
+function shot(){
+  const v=$('#cv'),c=document.createElement('canvas');c.width=320;c.height=Math.round(320*(v.videoHeight||240)/(v.videoWidth||320));
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);let u=c.toDataURL('image/jpeg',.6);if(u.length>45000)u=c.toDataURL('image/jpeg',.35);return u;
+}
+async function sample(){
+  const t0=performance.now();
+  try{
+    const all=await faceapi.detectAllFaces($('#cv'),detOpt).withFaceLandmarks(),n=all.length;
+    const d=all.sort((a,b)=>b.detection.box.area-a.detection.box.area)[0]; // largest face = the student
+    push(durs,performance.now()-t0,5);
+    if(inSize===224&&durs.length===5&&avg(durs)>450){inSize=160;detOpt=new faceapi.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:.4})} // weak phone: smaller input
+    if(!d)return null;
+    const lm=d.landmarks.positions,c=(a,b)=>{let x=0,y=0;for(let i=a;i<=b;i++){x+=lm[i].x;y+=lm[i].y}const n=b-a+1;return{x:x/n,y:y/n}};
+    const le=c(36,41),re=c(42,47),nose=lm[30],ed=Math.hypot(re.x-le.x,re.y-le.y)||1,dL=Math.abs(nose.x-le.x),dR=Math.abs(nose.x-re.x);
+    const up=c(61,63),lo=c(65,67),mw=Math.hypot(lm[54].x-lm[48].x,lm[54].y-lm[48].y)||1;
+    return{yaw:(dR-dL)/(dR+dL||1),drop:(nose.y-(le.y+re.y)/2)/ed,mar:Math.hypot(lo.x-up.x,lo.y-up.y)/mw,n};
+  }catch(_){return null}
+}
+/* neutral pose: true = good, 'moved' = student moved, false = face not seen enough */
+async function calibrate(ms){
+  const ys=[],ds=[],stop=performance.now()+ms;
+  while(performance.now()<stop&&stream){const s=await sample();if(s){ys.push(s.yaw);ds.push(s.drop)}await sleep(1000/CAM.FPS)}
+  if(ys.length<4)return false;
+  base={yaw:med(ys),drop:med(ds)};return Math.max(...ys)-Math.min(...ys)<=CAM.SPREAD?true:'moved';
+}
+function camErr(err){
+  const M={NotAllowedError:'<b>Camera blocked.</b> Click the camera or lock icon at the left of the address bar and set Camera to <b>Allow</b>. On Windows also check Settings &rarr; Privacy &amp; security &rarr; Camera. Then press Try again.',
+    NotFoundError:'<b>No camera found.</b> This device has no camera the browser can use.',DevicesNotFoundError:'<b>No camera found.</b> This device has no camera the browser can use.',
+    NotReadableError:'<b>Camera is busy.</b> Close other apps or tabs using it (Zoom, Teams, Camera), then press Try again.',
+    SecurityError:'<b>Insecure page.</b> The camera needs an https address.',
+    ModelError:'<b>The camera check could not load.</b> Check your connection, then press Try again.',
+    NoFace:'<b>We could not see your face clearly.</b> Sit facing the screen in good light, then press Try again.',
+    Moved:'<b>You moved during setup.</b> Face the screen and hold still, then press Try again.'};
+  const b=$('#camErr');b.innerHTML=M[err.name]||('<b>Could not start the camera</b> ('+String(err.name||'error').replace(/[^\w ]/g,'')+'). Press Try again, or use a different browser.');
+  const r=mk('button',null,'Try again');r.type='button';r.onclick=enableCam;b.append(document.createElement('br'),r);
+  if(!cfg.cameraRequired){const c=mk('button','ghost','Continue without camera');c.type='button';c.onclick=()=>{closeCam();launch(null,false)};b.append(c)}
+  b.classList.remove('hide');$('#enable').disabled=false;$('#gStatus').textContent='';
+}
+async function enableCam(){
+  $('#enable').disabled=true;$('#camErr').classList.add('hide');$('#gStatus').textContent='Waiting for the camera…';
+  try{await openCam()}catch(err){return camErr(err)}
+  let selfie=null;
+  if(watching()){
+    $('#gStatus').textContent='Loading the camera check…';
+    try{await loadModels()}catch(_){closeCam();return camErr({name:'ModelError'})}
+    $('#gStatus').textContent='Calibrating: face your screen and hold still…';
+    const c=await calibrate(2500);if(c!==true){closeCam();return camErr({name:c?'Moved':'NoFace'})}
+  }
+  if(cfg.selfie){await sleep(400);selfie=shot()}
+  if(!watching())closeCam();
+  launch(selfie,true);
+}
+function lookAway(reason){
+  lookaways++;ev('look');save();
+  if(cfg.cameraMode==='strict')strike('You looked away from the screen');else toast('Please keep facing the screen.');
+}
+/* one count per episode: an episode must last awaySeconds (look-away) or 1.2 s (talking), so brief glances count nothing */
+async function watch(){
+  const id=++loopId;let hy=[],hd=[],hm=[],awaySince=null,awayDone=false,okSince=null,talkSince=null,talkDone=false,multiSince=null,multiDone=false;
+  while(id===loopId&&stream){
+    if(document.hidden||awayAt||performance.now()<quiet){awaySince=okSince=null;awayDone=false;hy=[];hd=[];hm=[];await sleep(1000/CAM.FPS);continue} // already counted as a tab switch
+    const t=performance.now(),s=await sample();let off=false,talking=false,reason='';
+    if(s){
+      push(hy,s.yaw,CAM.SMOOTH);push(hd,s.drop,CAM.SMOOTH);push(hm,s.mar,CAM.MAR_WIN);
+      if(rebaseBuf){rebaseBuf.push(s.drop);if(performance.now()>=rebaseEnd){const b=baselineDrop(rebaseBuf);if(b!==null&&b>0&&base)base.drop=b;rebaseBuf=null}} // reading posture on the first question replaces the setup-screen value
+      if(base&&cfg.camera){const yd=Math.abs(avg(hy)-base.yaw),down=!rebaseBuf&&downOff(base.drop,avg(hd),performance.now()-lastAct);off=yd>CAM.TURN||down;reason=down?'looking down':yd>CAM.TURN?'turned away':''}
+      talking=!!cfg.talking&&hm.length>=5&&Math.max(...hm)-Math.min(...hm)>CAM.LIP;
+    }else{off=!!(base&&cfg.camera);reason='no face';hy=[];hd=[];hm=[]}
+    const now=performance.now();
+    // a second face on camera for 2.5 s straight = someone helping (one warning per episode)
+    if(s&&s.n>1){if(multiSince===null)multiSince=now;else if(!multiDone&&now-multiSince>=2500){multiDone=true;if(mon)strike('More than one person on camera')}}else{multiSince=null;multiDone=false}
+    // a wobble back into range must hold for GRACE ms before it ends the episode (no restart, no double count)
+    if(off){okSince=null;if(awaySince===null){awaySince=now;awayDone=false}else if(!awayDone&&now-awaySince>=cfg.awaySeconds*1000){awayDone=true;if(mon)lookAway(reason)}}
+    else if(awaySince!==null){if(okSince===null)okSince=now;if(now-okSince>=CAM.GRACE){awaySince=null;awayDone=false;okSince=null}}
+    if(talking){if(talkSince===null){talkSince=now;talkDone=false}else if(!talkDone&&now-talkSince>=CAM.TALK_MS){talkDone=true;if(mon){talks++;wantClip=!!rec;ev('talk');save();toast('Please do not talk during the exam.')}}}else{talkSince=null;talkDone=false}
+    $('#camSt').textContent=off?(awayDone?'Looked away':'… '+reason):talking?'Talking?':'Facing screen';
+    await sleep(Math.max(0,1000/CAM.FPS-(performance.now()-t)));
+  }
+}
+/* after a refresh: no new selfie; the browser remembers the camera grant, so just reopen, quickly recalibrate and resume counting */
+async function resumeCam(){
+  try{await openCam();if(watching()){await loadModels();await calibrate(1500);watch()}else closeCam()}
+  catch(_){if(cfg.cameraRequired)overlay('This exam needs your camera. Press the button and choose Allow.','Enable camera',resumeCam);else{camOk=false;save()}}
+}
+function begin(r,saved){
+  t0=saved&&saved.t0||Date.now();events=saved&&saved.events||[];token=r.token;qs=r.questions;end=r.end;title=r.title;who=r.who;if(r.cfg)cfg=r.cfg;
+  $('#startWrap').classList.add('hide');$('#who').textContent=who;$('#bar').style.display='flex';$('#meter').style.display='block';
+  const f=$('#exam');f.replaceChildren(...qs.map((q,i)=>render(q,i)));
+  buildGrid();$('#shell').classList.remove('hide');
+  f.addEventListener('input',()=>{progress();save()});f.addEventListener('change',()=>{progress();save()});
+  if(saved){restore(saved.a||{});tabSwitches=saved.tabSwitches||0;awayTotal=saved.awayTotal||0;strikes=saved.strikes||0;lookaways=saved.lookaways||0;talks=saved.talks||0;camOk=saved.camOk!==false;Object.assign(flags,saved.flags||{});(saved.fl||[]).forEach(i=>flagged.add(i))}
+  show(saved?saved.cur||0:0);mon=true;strikeLabel();paintWM();tick();timer=setInterval(tick,1000);
+  if(saved){if(needCam()&&camOk)resumeCam()}else if(stream&&watching()){rebaseBuf=[];rebaseEnd=performance.now()+CAM.REBASE_MS;watch()}
+}
+
+/* ---------- question rendering (text nodes only; <u> <b> <i> from the teacher's document are kept) ---------- */
+/* question text may carry <u>, <b>, <i> (kept from a Word upload); everything else stays plain text, so nothing can inject markup */
+const fq=s=>{const f=document.createDocumentFragment(),st=[f];String(s??'').split(/(<\/?[ubi]>)/i).forEach(p=>{const m=/^<(\/?)([ubi])>$/i.exec(p);
+ if(!m){if(p)st[st.length-1].append(document.createTextNode(p));return}
+ const t=m[2].toLowerCase();if(m[1]){const k=st.map(e=>e.nodeName&&e.nodeName.toLowerCase()).lastIndexOf(t);if(k>0)st.length=k}else{const e=document.createElement(t);st[st.length-1].append(e);st.push(e)}});return f};
+
+function inp(type,name,val,label,badge){const l=mk('label','opt'),i=mk('input');i.type=type;i.name=name;i.value=val;l.append(i,mk('span','b',badge),mk('span','t',label));return l}
+const L=j=>String.fromCharCode(65+j);
+function render(q,i){
+  const fs=mk('fieldset','q hide'),lg=mk('legend');fs.id='f'+q.qid;
+  const m=mk('div','meta','Question '+(i+1)+' of '+qs.length);m.append(mk('span','pill',q.pts+(q.pts==1?' point':' points')));
+  lg.append(m);if(q.passage){const ps=mk('div','passage');ps.append(fq(q.passage));lg.append(ps)}lg.append(fq(q.q));if(q.type=='essay')lg.style.whiteSpace='pre-wrap';fs.append(lg);
+  const nm='q'+q.qid;
+  if(q.type=='mcq')q.choices.forEach((o,j)=>fs.append(inp('radio',nm,o.i,o.t,q.tf?(o.i?'F':'T'):L(j))));
+  else if(q.type=='msq'){fs.append(mk('p','hint','Select all that apply.'));q.choices.forEach((o,j)=>fs.append(inp('checkbox',nm,o.i,o.t,L(j))))}
+  else if(q.type=='enum'){fs.append(mk('p','hint','Give '+q.n+' answers, one per box.'));const w=mk('div','enum');for(let k=0;k<q.n;k++){const t=mk('input');t.type='text';t.name=nm;t.autocomplete='off';t.placeholder='Answer '+(k+1);t.setAttribute('aria-label','Answer '+(k+1));w.append(t)}fs.append(w)}
+  else if(q.type=='match')q.lefts.forEach((Lt,k)=>{
+    const row=mk('div','row'),id=nm+'_'+k,l=mk('label',null,Lt);l.htmlFor=id;
+    const s=mk('select');s.id=id;s.name=nm;s.append(new Option('— choose —',''));q.rights.forEach(R=>s.append(new Option(R.t,R.i)));row.append(l,s);fs.append(row)});
+  else if(q.type=='essay'){const t=mk('textarea','essay');t.name=nm;t.maxLength=5000;t.placeholder='Type your answer here…';t.setAttribute('aria-label','Your essay answer');fs.append(t)}
+  else{const t=mk('input');t.type='text';t.name=nm;t.autocomplete='off';t.placeholder='Type your answer';if(q.type=='num'){t.inputMode='decimal';fs.append(mk('p','hint','Enter a number.'))}t.setAttribute('aria-label','Your answer');fs.append(t)}
+  return fs;
+}
+function ans(q){
+  const els=[...document.getElementsByName('q'+q.qid)];
+  if(q.type=='mcq'){const c=els.find(x=>x.checked);return c?Number(c.value):undefined}
+  if(q.type=='msq')return els.filter(x=>x.checked).map(x=>Number(x.value));
+  if(q.type=='enum'||q.type=='match')return els.map(x=>x.value);
+  return els[0]?els[0].value:'';
+}
+function restore(a){qs.forEach(q=>{const v=a[q.qid];if(v===undefined)return;const els=[...document.getElementsByName('q'+q.qid)];
+  if(q.type=='mcq')els.forEach(x=>x.checked=Number(x.value)===v);
+  else if(q.type=='msq')els.forEach(x=>x.checked=v.includes(Number(x.value)));
+  else if(q.type=='enum'||q.type=='match')els.forEach((x,k)=>x.value=v[k]??'');
+  else if(els[0])els[0].value=v})}
+const isAns=(q,v)=>v===undefined?false:Array.isArray(v)?(q.type=='msq'?v.length>0:v.some(x=>String(x).trim()!=='')):String(v).trim()!=='';
+function collect(){const a={};qs.forEach(q=>{const v=ans(q);if(v!==undefined)a[q.qid]=v});return a}
+// keeps the attempt across an accidental refresh or crash; removed once the server confirms the submission
+function save(){if(!token||sent)return;try{localStorage.setItem(KEY,JSON.stringify({token,questions:qs,end,title,who,cfg,a:collect(),tabSwitches,awayTotal,strikes,flags,cur,fl:[...flagged],events,t0,lookaways,talks,camOk}))}catch(_){}}
+
+/* ---------- navigation ---------- */
+function buildGrid(){const g=$('#grid');g.replaceChildren();qs.forEach((q,i)=>{const b=mk('button',null,i+1);b.type='button';b.setAttribute('aria-label','Question '+(i+1));b.onclick=()=>show(i);g.append(b)});
+  const r=mk('button',null,'Review');r.type='button';r.style.gridColumn='span 2';r.style.fontSize='.8rem';r.onclick=()=>show(qs.length);g.append(r)}
+function progress(){
+  let n=0;const bs=$('#grid').children;
+  qs.forEach((q,i)=>{const d=isAns(q,ans(q));if(d)n++;bs[i].classList.toggle('done',d);bs[i].classList.toggle('flag',flagged.has(i))});
+  $('#prog').textContent='Answered '+n+' of '+qs.length;$('#meter i').style.width=(qs.length?100*n/qs.length:0)+'%';
+  return n;
+}
+function show(i){
+  cur=Math.max(0,Math.min(qs.length,i));const rv=cur==qs.length;
+  qs.forEach((q,k)=>$('#f'+q.qid).classList.toggle('hide',k!=cur));
+  $('#review').classList.toggle('hide',!rv);if(rv)buildReview();
+  progress();[...$('#grid').children].forEach((b,k)=>b.classList.toggle('cur',k==cur));
+  $('#prev').disabled=cur==0;$('#flag').classList.toggle('hide',rv);
+  const nx=$('#next');nx.classList.toggle('hide',rv);nx.textContent=cur==qs.length-1?'Review →':'Next →';
+  const fl=flagged.has(cur);$('#flag').classList.toggle('on',fl);$('#flag').setAttribute('aria-pressed',fl);$('#flag').textContent=fl?'⚑ Flagged':'⚑ Flag';
+  window.scrollTo({top:0});save();
+  const t=rv?$('#rvh'):document.querySelector('#f'+qs[cur].qid+' legend');if(t){t.tabIndex=-1;t.focus({preventScroll:true})}
+}
+$('#prev').onclick=()=>show(cur-1);$('#next').onclick=()=>show(cur+1);
+$('#flag').onclick=()=>{flagged.has(cur)?flagged.delete(cur):flagged.add(cur);show(cur)};
+function buildReview(){
+  const n=progress(),blank=qs.map((q,i)=>i).filter(i=>!isAns(qs[i],ans(qs[i]))),r=$('#review');r.replaceChildren();
+  const h=mk('h2',null,'Review and submit');h.id='rvh';r.append(h,mk('p','note','Check your answers. You cannot change them after submitting.'));
+  const st=mk('div','stats');
+  [['ok',n,'Answered'],['no',blank.length,'Blank'],['fl',flagged.size,'Flagged']].forEach(([c,v,t])=>{const s=mk('div','stat '+c);s.append(mk('b',null,v),document.createTextNode(t));st.append(s)});
+  r.append(st);
+  const chips=(ttl,arr)=>{if(!arr.length)return;r.append(mk('strong',null,ttl));const d=mk('div','todo');arr.forEach(i=>{const b=mk('button','ghost','Q'+(i+1));b.type='button';b.onclick=()=>show(i);d.append(b)});r.append(d)};
+  chips('Not answered yet',blank);chips('Flagged for review',[...flagged].sort((a,b)=>a-b));
+  const b=mk('button','go','Submit final answers');b.type='button';b.style.width='100%';
+  b.onclick=()=>blank.length?overlay('You still have '+blank.length+' unanswered question'+(blank.length>1?'s':'')+'. Submit anyway?','Submit anyway',()=>submit(''),'Go back'):submit('');
+  r.append(b);
+}
+$('#exam').addEventListener('submit',e=>e.preventDefault());
+
+/* ---------- timer ---------- */
+function toast(t){const w=$('#warn');w.textContent=t;w.classList.remove('hide');setTimeout(()=>w.classList.add('hide'),8000)}
+/* ---------- screenshot watermark ---------- */
+/* a web page cannot block or detect a phone screenshot; tiling the student's name + current time
+   across the screen makes any leaked screenshot traceable, which is the deterrent (announced on the start screen) */
+function paintWM(){
+  if(!who)return;const w=$('#wm');
+  const t=xesc(who+'   '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
+  const svg="<svg xmlns='http:/"+"/www.w3.org/2000/svg' width='360' height='180'><text x='180' y='95' text-anchor='middle' transform='rotate(-28 180 90)' fill='rgba(11,79,138,.12)' font-family='system-ui,sans-serif' font-size='15' font-weight='700'>"+t+"</text></svg>";
+  w.style.backgroundImage="url(\"data:image/svg+xml;charset=utf8,"+encodeURIComponent(svg)+"\")";w.style.display='block';
+}
+function tick(){
+  const s=Math.max(0,Math.round((end-Date.now())/1000));
+  $('#bar').classList.toggle('low',s<=300);$('#clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(s==300||s==60)toast(s==300?'5 minutes left.':'1 minute left.');
+  if(mon&&s%60===0)paintWM();
+  if(s<=0)submit('Time is up. ');
+}
+
+/* ---------- anti-cheat ---------- */
+function strikeLabel(){$('#strikes').textContent=strikes?'Warnings '+strikes+(cfg.autoSubmit===false?'':'/'+cfg.strikeLimit):''}
+/* in-page dialog (a styled overlay is clearer than native alert/confirm) */
+function overlay(msg,btn,fn,cancel){
+  $('#ovMsg').textContent=msg;const b=$('#ovBtn'),n=$('#ovNo');
+  b.classList.toggle('hide',!btn);n.classList.toggle('hide',!cancel);
+  if(btn){b.textContent=btn;b.onclick=()=>{$('#ov').classList.add('hide');fn&&fn()}}
+  if(cancel){n.textContent=cancel;n.onclick=()=>$('#ov').classList.add('hide')}
+  $('#ov').classList.remove('hide');if(btn)b.focus();
+}
+function strike(why){
+  if(!mon||Date.now()-lastStrike<8000)return;lastStrike=Date.now(); /* one incident (call, notification) = one warning */ strikes++;flag(why);strikeLabel();
+  if(watching()&&stream&&$('#cv').videoWidth)api('s_photo',{token,why,photo:shot()}).catch(()=>{}); /* taken now, before a lock closes the camera */
+  const auto=cfg.autoSubmit!==false; /* off: warnings still show and count, but nothing locks or submits */
+  if(auto&&strikes>=cfg.strikeLimit){locked=true;overlay('Exam locked: too many warnings. Your answers are being submitted.');submit('Locked: too many warnings. ')}
+  else overlay('Warning '+strikes+(auto?' of '+cfg.strikeLimit:'')+': '+why+'. '+(auto?'At '+cfg.strikeLimit+' your exam is locked and submitted.':'This is recorded for your teacher.'),'Return to exam',()=>{if(fsOn&&!fsEl())Promise.resolve().then(()=>fsReq.call(root)).then(lockKeys).catch(()=>{})});
+}
+/* Chrome/Edge only, full screen only: captures Alt+Tab, Win and Esc so they reach the page instead of the OS. Unsupported browsers fall back to detection below. */
+let lastAlt=0;
+function lockKeys(){try{navigator.keyboard&&navigator.keyboard.lock(['AltLeft','AltRight','Tab','MetaLeft','MetaRight','Escape']).catch(()=>flag('NO-KEYLOCK'))}catch(_){}}
+/* hide the questions the instant the page loses focus: a switch-away screenshot or screen share then shows a blur. It does not stop a screenshot of the focused page. */
+function guard(on){$('#shell').classList.toggle('guard',on);$('#guardMsg').classList.toggle('hide',!on)}
+function away(){if(mon&&!awayAt){awayAt=Date.now();guard(true);if(Date.now()-lastAlt<2500)flag('ALT-TAB')}}
+function back(){
+  if(!awayAt)return;guard(false);const s=(Date.now()-awayAt)/1000;ev('away',s,awayAt);awayAt=0;if(!mon)return;
+  quiet=performance.now()+4000; // the camera may have been taken by a call: don't judge the face while it recovers
+  if(stream&&stream.getTracks().some(t=>t.readyState==='ended'))resumeCam();
+  tabSwitches++;awayTotal+=s;save();
+  if(s>=cfg.awaySeconds)strike('You left the exam for '+Math.round(s)+' seconds');else toast('Leaving the exam window is recorded, even briefly.');
+}
+/* extra proctor signals: flagged for the teacher; a second monitor also costs a warning */
+function extScreen(){if(mon&&screen.isExtended){flag('EXT-MONITOR');strike('A second screen is connected')}}
+if('isExtended' in screen){screen.addEventListener('change',extScreen);setInterval(extScreen,15000)}
+setInterval(()=>{if(mon&&fsEl()&&(outerWidth-innerWidth>160||outerHeight-innerHeight>200))flag('DEVTOOLS?')},5000);
+document.addEventListener('mouseleave',e=>{if(mon&&e.clientY<=0)flag('MOUSE-OUT')});
+window.addEventListener('resize',()=>{if(mon&&fsOn&&!fsEl())flag('RESIZE')});
+document.addEventListener('visibilitychange',()=>document.hidden?away():back());
+window.addEventListener('blur',()=>setTimeout(()=>{if(mon&&!document.hasFocus())away()},400));
+window.addEventListener('focus',back);
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(mon&&fsOn&&!fsEl()){ev('fs');strike('You exited full screen')}}));
+{const names={copy:'COPY',cut:'CUT',paste:'PASTE',contextmenu:'CONTEXT-MENU',dragstart:'DRAG',drop:'DRAG',selectstart:null};
+ Object.keys(names).forEach(ev=>document.addEventListener(ev,e=>{
+   if(!mon)return;if(ev=='selectstart'){if(!/^(INPUT|TEXTAREA)$/.test(e.target.nodeName||(e.target.parentNode||{}).nodeName))e.preventDefault();return}
+   e.preventDefault();flag(names[ev])},true))}
+document.addEventListener('keydown',e=>{
+  if(!mon)return;const k=(e.key||'').toLowerCase(),m=e.ctrlKey||e.metaKey;
+  if(k=='alt'||k=='meta'||k=='os'||k=='tab'&&e.altKey)lastAlt=Date.now();
+  if(k=='meta'||k=='os'||(e.altKey&&k=='tab')){e.preventDefault();flag('KEY-WIN/ALT-TAB')}
+  if((m&&'cvxpsua'.includes(k)&&k.length==1)||k=='printscreen'||k=='f12'||(m&&e.shiftKey&&'ijc'.includes(k))){e.preventDefault();flag(k=='printscreen'?'PRINTSCREEN':'KEY-'+(m?'CTRL+':'')+k.toUpperCase())}
+},true);
+window.addEventListener('beforeprint',()=>mon&&flag('PRINT'));
+window.addEventListener('beforeunload',e=>{if(mon){e.preventDefault();e.returnValue=''}});
+function leaveFs(){try{if(fsEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(x){}}
+
+/* ---------- submit ---------- */
+function submit(prefix){
+  if(sent)return;sent=true;mon=false;clearInterval(timer);closeCam();
+  payload={a:collect(),prefix};
+  $('#shell').classList.add('hide');$('#warn').classList.add('hide');$('#bar').style.display='none';$('#meter').style.display='none';$('#wm').style.display='none';leaveFs();send();
+}
+function finish(ok,h,body,extra){
+  const d=$('#done');d.classList.remove('hide');d.classList.toggle('bad',!ok);d.replaceChildren(mk('div','ic',ok?'✓':'!'),mk('h2',null,h));if(extra)d.append(extra);if(body)d.append(mk('p',null,body));return d;
+}
+function sent_(r){
+  try{localStorage.removeItem(KEY)}catch(_){}$('#ov').classList.add('hide');
+  let ex=null;if(r.score!==undefined){ex=mk('div');ex.append(mk('div','score',r.score+' / '+r.total),mk('p','note',r.pct+'%'))}
+  finish(true,'Exam submitted',(payload.prefix+(r.essays?'Essay answers will be marked by your teacher. ':'')+'You may now close this page.').trim(),ex);
+}
+function send(){
+  finish(true,'Submitting…','Please keep this page open.');
+  api('s_submit',{token,events,answers:payload.a,tabs:tabSwitches,away:Math.round(awayTotal),strikes,locked,lookaways,talks,cameraOk:camOk,flags:Object.keys(flags).map(k=>flags[k]>1?k+' x'+flags[k]:k)}).then(sent_).catch(x=>{
+    $('#ov').classList.add('hide');
+    // a retry after a lost reply finds the first send already saved: that is success, not an error
+    if(x.message==='Already submitted.')return sent_({});
+    const d=finish(false,'Not sent yet',x.message+' Your answers are saved on this device.');const b=mk('button',null,'Try sending again');b.onclick=send;d.append(b);
+  });
+}
+/* ---------- resume after refresh ---------- */
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(s&&s.token&&Date.now()-s.end<6*3600e3){cfg=s.cfg||cfg;begin(s,s)}else localStorage.removeItem(KEY)}catch(_){try{localStorage.removeItem(KEY)}catch(__){}}
+</script>
+</body>
+</html>

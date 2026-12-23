@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="referrer" content="no-referrer">
+<script>if(window.top!==window.self){window.stop();document.documentElement.innerHTML='';throw new Error('framed');}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My grades</title>
+<meta name="theme-color" content="#e4efec">
+<style>
+/* The look of Marks (the exam checker): cream, teal and answer-sheet bubbles, with red for failing. No :has(), color-mix() or flex gap: older phones do not have them. */
+@font-face{font-family:"Bricolage Grotesque";font-weight:600 700;font-display:swap;src:url(bricolage.woff2) format("woff2")}
+:root{--teal:#0a6f6b;--teal-d:#085955;--teal-l:#e4efec;--dot:#0e8a86;--halo:#b5d8d4;--tint:#f4f1e8;--line:#e4e0d5;--red:#b3201b;--ink:#1f2e2d;--mute:#5e6b68;--bg:#faf7f1;--r:8px;--display:"Bricolage Grotesque",system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:17px/1.55 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+h2[tabindex],p[tabindex]{outline:none}
+.bar{background:var(--teal-l);border-bottom:1px solid #d1e2dd}
+.bar h1{max-width:640px;margin:0 auto;padding:.9rem 1rem;font:700 1.3rem/1.2 var(--display);letter-spacing:-.02em}
+.bar h1:before{content:"";display:inline-block;width:14px;height:14px;margin:0 13px 0 3px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 3px var(--halo)}
+main{max-width:640px;margin:0 auto;padding:1rem}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.5rem;margin:0 0 1rem}
+@media(max-width:480px){.panel{padding:1rem}}
+h2{display:table;margin:0 0 .8rem;padding-bottom:6px;border-bottom:2px solid var(--dot);font:700 1.45rem/1.2 var(--display);letter-spacing:-.02em}h3{margin:1rem 0 0;font:600 1.15rem/1.3 var(--display)}h4{margin:1.5rem 0 .3rem;font:600 1.1rem/1.3 var(--display)}
+p{margin:.5rem 0}
+.note{font-size:.9rem;color:var(--mute)}
+.err{color:var(--red);font-weight:600}
+p:empty{margin:0}
+button{font:inherit;cursor:pointer;min-height:48px;padding:.65rem 1.3rem;border-radius:var(--r);border:2px solid var(--teal);background:var(--teal);color:#fff;font-weight:600}
+button:hover{background:var(--teal-d)}
+button[aria-disabled]{opacity:.45;cursor:not-allowed}
+button.ghost{background:#fff;color:var(--ink);border:1px solid #87928e}button.ghost:hover{background:var(--teal-l)}
+form button{width:100%;margin-top:1rem}
+.fld{display:block;margin-top:.8rem}.fld span{display:block;font-weight:600;font-size:.92rem;margin-bottom:.25rem}
+input{display:block;width:100%;font:inherit;padding:.7rem .8rem;border:1px solid #87928e;border-radius:var(--r);background:#fff;color:inherit}
+input:focus{border-color:var(--teal);outline:3px solid var(--halo);outline-offset:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}.top p{flex:1;min-width:0;margin:0 1rem 0 0;font-weight:600}.top button{flex:none}
+.tabs{display:flex;margin:1rem 0 0}
+.tabs button{flex:1 1 auto;margin:0 0 0 6px;padding:.4rem .3rem;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.tabs button:first-child{margin-left:0}
+.tabs button:hover{background:var(--tint)}
+.tabs button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+/* the grade first */
+.summary{margin:1rem 0 0}
+.figure{display:flex;justify-content:space-between;align-items:baseline;margin:0;color:var(--mute)}
+.figure strong{font:700 1.5rem/1.35 var(--display);color:var(--ink);text-align:right}
+.counts{color:var(--ink);font-weight:600}
+.counts strong{font-size:2.7rem;line-height:1.15}
+.verdict{margin:0;text-align:right;font:600 1.25rem/1.3 var(--display);color:var(--teal)}
+.verdict.failed{color:var(--red)}
+/* 1.00 to 5.00; the line turns red at 3.10, which is 52.5% of the way */
+.scale{position:relative;display:flex;justify-content:space-between;margin:1rem 9px .8rem;padding-top:16px;font-size:.82rem;color:var(--mute)}
+.scale:before{content:"";position:absolute;left:0;right:0;top:6px;height:4px;background:linear-gradient(to right,var(--teal) 52.5%,var(--red) 52.5%)}
+.scale i{position:absolute;top:-1px;width:18px;height:18px;margin-left:-9px;border:3px solid #fff;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.scale span{margin-top:6px}
+.scale span:nth-of-type(2){position:absolute;left:52.5%}
+dl{margin:0}
+dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:.8rem;padding:.35rem 0;border-top:1px solid var(--line)}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.sum{font-weight:600}
+.term>dl{margin-top:1.5rem;padding:.3rem .8rem;border-radius:var(--r);background:var(--tint)}
+.term>dl div:first-child{border-top:0}
+.big{font-size:1.1rem;font-weight:700}
+summary{cursor:pointer;font-weight:600;padding:.4rem 0;color:var(--teal)}
+</style>
+</head>
+<body>
+<header class="bar"><h1>My grades</h1></header>
+<main>
+ <div id="grades-app"><p id="loading" role="status">Loading…</p></div>
+</main>
+<script src="config.js"></script>
+<script type="module" src="grades.js" onerror="document.getElementById('loading').textContent='This page did not load. Check your connection, then reload it.'"></script>
+</body>
+</html>
