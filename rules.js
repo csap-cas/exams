@@ -16,7 +16,7 @@ export const ME = ['S'];
 const HIGHEST_FIRST = SCALE.slice().reverse(); // not findLast: older phones do not have it
 export const gradeOf = (pct) => HIGHEST_FIRST.find(([line]) => pct >= line)[1];
 
-export const effective = (score, bonus = 0) => (typeof score === 'number' ? score + bonus : score);
+export const effective = (score, bonus = 0) => (typeof score === 'number' ? score + bonus : score === undefined && bonus ? bonus : score); // a blank counts as 0
 
 function part(t, cols, weight) {
   let sum = 0, max = 0;
@@ -67,10 +67,10 @@ export const pointsOf = (attendance, sid) => Object.values(attendance).reduce((n
 
 /**
  * The bonus one student gets on a column: the smallest of the points not used on other columns, the room below the maximum, and the limit (null = none).
- * No score, a note, or more than 2 decimals: none. Worked out fresh each time, so applying again never adds on top.
+ * A blank counts as 0. A note, or more than 2 decimals: none. Worked out fresh each time, so applying again never adds on top.
  */
 export function bonusFor(t, sid, col, limit = null) {
-  const { scores, bonus } = t.grades[sid], score = scores[col], max = t.columns[col]?.max ?? 0;
+  const { scores, bonus } = t.grades[sid], score = scores[col] ?? 0, max = t.columns[col]?.max ?? 0;
   if (typeof score !== 'number' || Math.round(score * 100) / 100 !== score) return 0;
   const used = [...CS, ...ME].reduce((n, c) => n + (c === col ? 0 : bonus[c] ?? 0), 0);
   return Math.max(0, Math.floor(Math.min(pointsOf(t.attendance, sid) - used, max - score, limit ?? Infinity) * 100 + 1e-7) / 100);

@@ -54,7 +54,7 @@ const rows = (list) => {
 
 function scoreText(t, col) {
   const score = t.scores[col], bonus = t.bonus[col], max = num(t.columns[col].max);
-  if (score === undefined) return `no score yet (counts as 0 for now), out of ${max}`;
+  if (score === undefined) return `no score yet (counts as 0 for now)${bonus ? ` + ${num(bonus)} attendance = ${num(bonus)}/${max}` : `, out of ${max}`}`;
   if (typeof score === 'string') return col === 'S' ? score : `${score} (counts as 0 for now)`;
   return bonus ? `${num(score)}/${max} + ${num(bonus)} attendance = ${num(effective(score, bonus))}/${max}` : `${num(score)}/${max}`;
 }
